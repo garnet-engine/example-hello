@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "Hello Garnet",
+  "app_id": "org.garnetengine.hello",
+  "version": "0.1.0",
+  "executable": "Hello",
+  "entry": "main.cr",
+  "dependencies": [
+    "garnet-engine"
+  ],
+  "resources": [],
+  "scenes": {"paths": [], "start": null},
+  "specs": ["spec/hello_spec.cr"],
+  "targets": {
+    "desktop-gl": {"platform": "desktop", "backend": "gl"},
+    "desktop-metal": {"platform": "desktop", "backend": "metal", "dependencies": ["garnet-renderer-metal", "appkit"]},
+    "desktop-vulkan": {"platform": "desktop", "backend": "vulkan", "dependencies": ["garnet-platform-glfw-vulkan"]},
+    "ios": {"platform": "ios", "backend": "metal", "entry": "ios.cr", "dependencies": ["garnet-renderer-metal"],
+            "info_plist": "Info.plist", "host": "../engine/native/ios/host.m",
+            "frameworks": ["GameController", "AVFAudio", "QuartzCore", "Metal", "UIKit"]}
+  },
+  "default_target": "desktop-gl"
+}
