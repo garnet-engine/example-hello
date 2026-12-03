@@ -147,6 +147,14 @@ jobs:
           path: engine
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
+      # desktop-vulkan's extra dependency, which the engine does not pull in.
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/platform-glfw-vulkan
+          ref: main
+          path: platform-glfw-vulkan
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
       - uses: crystal-lang/install-crystal@v1
         with:
           crystal: 1.19.1
