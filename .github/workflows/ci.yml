@@ -136,7 +136,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: garnet-engine/cli
-          ref: main
+          ref: windows-android-host
           path: cli
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
@@ -151,6 +151,31 @@ jobs:
         with:
           crystal: 1.19.1
 
+      # MSVC and GNU make build every native the game pulls in (make-based
+      # ones with cl, `cmake -P` ones with Visual Studio's CMake).
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install GNU make
+        run: choco install make --no-progress -y
+
+      # VULKAN_SDK points vulkan.cr at vulkan-1.lib; the runtime provides
+      # the loader, vulkan-1.dll.
+      - name: Install the Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.321.1
+          install_runtime: true
+          cache: true
+          stripdown: true
+
+      - name: Add the Vulkan loader to PATH
+        run: |
+          sdk="$(cygpath -u "$VULKAN_SDK")"
+          loader="$(find "$sdk" "$(dirname "$sdk")" -iname vulkan-1.dll -path '*64*' 2>/dev/null | head -n 1)"
+          test -n "$loader" || loader="$(find "$sdk" "$(dirname "$sdk")" -iname vulkan-1.dll 2>/dev/null | head -n 1)"
+          test -n "$loader"
+          echo "$(dirname "$loader")" >> "$GITHUB_PATH"
+
       - name: Install GLFW
         run: |
           curl -fsSL -o glfw.zip "https://github.com/glfw/glfw/releases/download/${GLFW_VERSION}/glfw-${GLFW_VERSION}.bin.WIN64.zip"
@@ -160,11 +185,15 @@ jobs:
 
       # The runners have no GPU and Windows' own opengl32.dll stops at
       # OpenGL 1.1. Mesa's llvmpipe opengl32.dll, placed beside the
-      # executable, provides a software OpenGL 4.5 context.
-      - name: Install Mesa llvmpipe
+      # executable, provides a software OpenGL 4.5 context. Mesa's lavapipe
+      # is a software Vulkan driver; elevated processes ignore
+      # VK_DRIVER_FILES, so it is registered with the loader in the registry.
+      - name: Install Mesa llvmpipe and lavapipe
         run: |
           curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/${MESA_VERSION}/mesa3d-${MESA_VERSION}-release-msvc.7z"
           7z x -y -o"$RUNNER_TEMP/mesa" mesa.7z > /dev/null
+          icd="$(cygpath -w "$RUNNER_TEMP/mesa/x64/lvp_icd.x86_64.json")"
+          MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$icd" /t REG_DWORD /d 0 /f
 
       - name: Configure access to private garnet-engine shards
         env:
@@ -183,10 +212,13 @@ jobs:
         working-directory: example-hello
         run: ../.garnet/bin/garnet.exe doctor
 
+      # A native build that fails for a shard the entry does not reach only
+      # warns; fail instead, so every native the game pulls in must build.
       - name: Build Hello.exe
         working-directory: example-hello
         run: |
-          ../.garnet/bin/garnet.exe build --target desktop-gl
+          ../.garnet/bin/garnet.exe build --target desktop-gl 2>&1 | tee build-gl.log
+          ! grep -E "^garnet: warning: Native build" build-gl.log
           out=.garnet/build/desktop-gl-debug
           ls -l "$out"
           for file in Hello.exe glfw3.dll gc.dll; do test -s "$out/$file"; done
@@ -204,10 +236,167 @@ jobs:
           timeout 300 "$out/Hello.exe"
           test -s shots/frame-00030.png
 
+      - name: Build the Vulkan Hello.exe
+        working-directory: example-hello
+        run: |
+          ../.garnet/bin/garnet.exe build --target desktop-vulkan 2>&1 | tee build-vulkan.log
+          ! grep -E "^garnet: warning: Native build" build-vulkan.log
+          out=.garnet/build/desktop-vulkan-debug
+          ls -l "$out"
+          for file in Hello.exe glfw3.dll gc.dll; do test -s "$out/$file"; done
+
+      # Renders 30 frames on lavapipe, then saves the last one and exits.
+      - name: Run the Vulkan Hello.exe on Mesa lavapipe
+        working-directory: example-hello
+        env:
+          GARNET_CAPTURE_FRAMES: "30"
+          GARNET_CAPTURE_DIR: shots-vulkan
+        run: |
+          timeout 300 .garnet/build/desktop-vulkan-debug/Hello.exe
+          test -s shots-vulkan/frame-00030.png
+
       - uses: actions/upload-artifact@v4
         with:
           name: hello-windows
           path: |
             example-hello/.garnet/build/desktop-gl-debug/*.exe
             example-hello/.garnet/build/desktop-gl-debug/*.dll
+            example-hello/.garnet/build/desktop-vulkan-debug/*.exe
             example-hello/shots/*.png
+            example-hello/shots-vulkan/*.png
+
+  # garnet build --target android from a Windows host: the NDK's clang.exe,
+  # the build tools' .exe files, apksigner's jar, and Ninja for the NDK
+  # CMake builds of Boehm GC and PCRE2.
+  windows-android:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: example-hello
+
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/cli
+          ref: windows-android-host
+          path: cli
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      # The engine's NativeActivity host (native/android/host.c).
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/engine
+          ref: main
+          path: engine
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.19.1
+
+      # garnet doctor requires make on Windows hosts.
+      - name: Install GNU make
+        run: choco install make --no-progress -y
+
+      - name: Configure access to private garnet-engine shards
+        env:
+          GARNET_SHARDS_TOKEN: ${{ secrets.GARNET_SHARDS_TOKEN }}
+        run: |
+          if [ -n "${GARNET_SHARDS_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${GARNET_SHARDS_TOKEN}@github.com/garnet-engine/".insteadOf "https://github.com/garnet-engine/"
+          fi
+
+      - name: Build garnet CLI
+        run: |
+          mkdir -p .garnet/bin
+          crystal build cli/src/main.cr -o .garnet/bin/garnet.exe
+
+      # The runner image ships the SDK (ANDROID_HOME), NDKs
+      # (ANDROID_NDK_LATEST_HOME) and MSYS2 (C:\msys64).
+      - name: Check the Android toolchain
+        working-directory: example-hello
+        run: ../.garnet/bin/garnet.exe doctor android
+
+      - name: Build the APK
+        working-directory: example-hello
+        run: |
+          ../.garnet/bin/garnet.exe build --target android
+          apk=.garnet/build/android-debug/Hello.apk
+          test -s "$apk"
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a/libmain.so|AndroidManifest.xml|assets/garnet-assets.txt'
+          tools="$(ls -d "$(cygpath -u "$ANDROID_HOME")"/build-tools/* | sort -V | tail -1)"
+          java -jar "$(cygpath -w "$tools/lib/apksigner.jar")" verify --print-certs "$apk"
+
+  windows-android-openssl-tmp:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: example-hello
+
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/cli
+          ref: windows-android-host
+          path: cli
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      # The engine's NativeActivity host (native/android/host.c).
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/engine
+          ref: main
+          path: engine
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.19.1
+
+      # garnet doctor requires make on Windows hosts.
+      - name: Install GNU make
+        run: choco install make --no-progress -y
+
+      - name: Configure access to private garnet-engine shards
+        env:
+          GARNET_SHARDS_TOKEN: ${{ secrets.GARNET_SHARDS_TOKEN }}
+        run: |
+          if [ -n "${GARNET_SHARDS_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${GARNET_SHARDS_TOKEN}@github.com/garnet-engine/".insteadOf "https://github.com/garnet-engine/"
+          fi
+
+      - name: Build garnet CLI
+        run: |
+          mkdir -p .garnet/bin
+          crystal build cli/src/main.cr -o .garnet/bin/garnet.exe
+
+      # The runner image ships the SDK (ANDROID_HOME), NDKs
+      # (ANDROID_NDK_LATEST_HOME) and MSYS2 (C:\msys64).
+      - name: Check the Android toolchain
+        working-directory: example-hello
+        run: ../.garnet/bin/garnet.exe doctor android
+
+      - name: Build the APK
+        working-directory: example-hello
+        run: |
+          printf '\nrequire "digest/sha256"\nputs Digest::SHA256.hexdigest("garnet")\n' >> android.cr
+          mkdir -p "$RUNNER_TEMP/fakepc"
+          printf '#!/bin/sh\necho 3.0.15\n' > "$RUNNER_TEMP/fakepc/pkg-config"
+          chmod +x "$RUNNER_TEMP/fakepc/pkg-config"
+          export PATH="$RUNNER_TEMP/fakepc:$PATH"
+          ls /c/msys64/usr/bin/ | grep -E "^(perl|make|bash)" || true
+          which ninja || true
+          ../.garnet/bin/garnet.exe build --target android
+          apk=.garnet/build/android-debug/Hello.apk
+          test -s "$apk"
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a/libmain.so|AndroidManifest.xml|assets/garnet-assets.txt'
+          tools="$(ls -d "$(cygpath -u "$ANDROID_HOME")"/build-tools/* | sort -V | tail -1)"
+          java -jar "$(cygpath -w "$tools/lib/apksigner.jar")" verify --print-certs "$apk"
