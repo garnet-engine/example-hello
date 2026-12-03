@@ -21,9 +21,29 @@ garnet build --target android     # arm64 APK
 
 | Target | Entry | Notes |
 | --- | --- | --- |
-| `desktop-gl`, `desktop-metal`, `desktop-vulkan` | `main.cr` | GLFW window; `GARNET_HELLO_LOAD=N` adds N sprites and prints frame times |
+| `desktop-gl`, `desktop-metal`, `desktop-vulkan` | `main.cr` | GLFW window (`Hello.exe` on Windows); `GARNET_HELLO_LOAD=N` adds N sprites and prints frame times |
 | `ios` | `ios.cr` | Shared UIKit host in `engine/native/ios/host.m` |
 | `android` | `android.cr` | NativeActivity with GLES 3; see below |
+
+### Windows
+
+Desktop targets build a Windows executable on a Windows host with MSVC (see
+the cli README's "Windows builds" for setup: Visual Studio 2022 Build Tools,
+Crystal for Windows, and GLFW 3.4 on `CRYSTAL_LIBRARY_PATH`). Then, in Git
+Bash or PowerShell:
+
+```sh
+garnet doctor
+garnet build --target desktop-gl
+.garnet/build/desktop-gl-debug/Hello.exe
+```
+
+The build folder holds `Hello.exe` with `glfw3.dll` and Crystal's runtime
+DLLs beside it, so it can be zipped and run elsewhere. Without a GPU driver
+(as on CI), place Mesa's llvmpipe `opengl32.dll` beside the exe. The
+`windows` CI job builds the exe that way and renders 30 frames with
+`GARNET_CAPTURE_FRAMES=30 GARNET_CAPTURE_DIR=shots`, then uploads the exe,
+its DLLs and the frame as the `hello-windows` artifact.
 
 ### Android
 
