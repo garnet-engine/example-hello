@@ -263,6 +263,26 @@ jobs:
           timeout 300 .garnet/build/desktop-vulkan-debug/Hello.exe
           test -s shots-vulkan/frame-00030.png
 
+      - name: Build the Direct3D 12 Hello.exe
+        working-directory: example-hello
+        run: |
+          ../.garnet/bin/garnet.exe build --target desktop-d3d12 2>&1 | tee build-d3d12.log
+          ! grep -E "^garnet: warning: Native build" build-d3d12.log
+          out=.garnet/build/desktop-d3d12-debug
+          ls -l "$out"
+          for file in Hello.exe glfw3.dll gc.dll; do test -s "$out/$file"; done
+
+      # Renders 30 frames on WARP, then saves the last one and exits.
+      - name: Run the Direct3D 12 Hello.exe on WARP
+        working-directory: example-hello
+        env:
+          GARNET_D3D12_WARP: "1"
+          GARNET_CAPTURE_FRAMES: "30"
+          GARNET_CAPTURE_DIR: shots-d3d12
+        run: |
+          timeout 300 .garnet/build/desktop-d3d12-debug/Hello.exe
+          test -s shots-d3d12/frame-00030.png
+
       - uses: actions/upload-artifact@v4
         with:
           name: hello-windows
@@ -270,8 +290,10 @@ jobs:
             example-hello/.garnet/build/desktop-gl-debug/*.exe
             example-hello/.garnet/build/desktop-gl-debug/*.dll
             example-hello/.garnet/build/desktop-vulkan-debug/*.exe
+            example-hello/.garnet/build/desktop-d3d12-debug/*.exe
             example-hello/shots/*.png
             example-hello/shots-vulkan/*.png
+            example-hello/shots-d3d12/*.png
 
   # garnet build --target android from a Windows host: the NDK's clang.exe,
   # the build tools' .exe files, apksigner's jar, and Ninja for the NDK
