@@ -29,4 +29,18 @@ describe "Hello example" do
     {frame.width, frame.height}.should eq({1920, 1080})
     frame.drawing.size.should be > 1
   end
+
+  it "moves the sprite to a touch" do
+    world = Garnet::World.new
+    world.add_resource(Garnet::Scene::Screen.new(960, 540, 2))
+    world.add_plugins(Garnet::DefaultPlugins.headless(project_dir: File.expand_path("..", __DIR__)))
+    world.add_plugin(Garnet::App::Capture.new(frames: 10,
+      tape: Garnet::Input::Tape.build(&.touch(7, :begin, 120, 90).wait(3).touch(7, :move, 300, 400).wait(3).touch(7, :end, 300, 400))))
+    world.add_plugin(Hello.new)
+    world.driver = Garnet::HeadlessDriver.new(frames: 20)
+    world.run
+    position = nil
+    world.query(Garnet::Scene::Components::Transform, Hello::Player) { |_, t, _| position = {t.x, t.y} }
+    position.should eq({300_f32, 400_f32})
+  end
 end

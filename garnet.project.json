@@ -17,7 +17,8 @@
     "desktop-vulkan": {"platform": "desktop", "backend": "vulkan", "dependencies": ["garnet-platform-glfw-vulkan"]},
     "ios": {"platform": "ios", "backend": "metal", "entry": "ios.cr", "dependencies": ["garnet-renderer-metal"],
             "info_plist": "Info.plist", "host": "../engine/native/ios/host.m",
-            "frameworks": ["GameController", "AVFAudio", "QuartzCore", "Metal", "UIKit"]}
+            "frameworks": ["GameController", "AVFAudio", "QuartzCore", "Metal", "UIKit"]},
+    "android": {"platform": "android", "backend": "gl", "entry": "android.cr", "orientation": "landscape"}
   },
   "default_target": "desktop-gl"
 }
