@@ -57,3 +57,64 @@ jobs:
       - name: Run example specs
         working-directory: example-hello
         run: xvfb-run -a ../.garnet/bin/garnet test --target desktop-gl
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: example-hello
+
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/cli
+          ref: main
+          path: cli
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      # The engine's NativeActivity host (native/android/host.c).
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/engine
+          ref: main
+          path: engine
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.19.1
+
+      - name: Configure access to private garnet-engine shards
+        env:
+          GARNET_SHARDS_TOKEN: ${{ secrets.GARNET_SHARDS_TOKEN }}
+        run: |
+          if [ -n "${GARNET_SHARDS_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${GARNET_SHARDS_TOKEN}@github.com/garnet-engine/".insteadOf "https://github.com/garnet-engine/"
+          fi
+
+      # Boehm GC, PCRE2 and OpenSSL cross-built for the NDK.
+      - uses: actions/cache@v4
+        with:
+          path: .garnet/android
+          key: android-natives-${{ hashFiles('cli/src/garnet-cli/android.cr') }}
+
+      - name: Build garnet CLI
+        run: |
+          mkdir -p .garnet/bin
+          crystal build cli/src/main.cr -o .garnet/bin/garnet
+
+      # The runner image ships the SDK (ANDROID_HOME) and NDKs
+      # (ANDROID_NDK_HOME, ANDROID_NDK_LATEST_HOME).
+      - name: Check the Android toolchain
+        working-directory: example-hello
+        run: ../.garnet/bin/garnet doctor android
+
+      - name: Build the APK
+        working-directory: example-hello
+        run: |
+          ../.garnet/bin/garnet build --target android
+          apk=.garnet/build/android-debug/Hello.apk
+          test -s "$apk"
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a/libmain.so|AndroidManifest.xml|assets/garnet-assets.txt'
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"

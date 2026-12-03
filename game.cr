@@ -1,7 +1,8 @@
 # Required after "garnet-engine" (see main.cr and spec/hello_spec.cr).
 
 # Pure ECS plugin: spawns a player sprite entity on startup and moves it each
-# fixed step using the default `:move` action (WASD, arrow keys or left stick).
+# fixed step using the default `:move` action (WASD, arrow keys or left stick),
+# or follows a finger on touch screens.
 class Hello
   include Garnet::Prelude
   include Plugin
@@ -38,6 +39,16 @@ class Hello
       w.query(Garnet::Mut(Transform), Player) do |_, transform, player|
         transform.x += x * player.speed * seconds
         transform.y += y * player.speed * seconds
+      end
+    end
+
+    # On touch screens the player follows the first finger down.
+    world.schedule.add(:update, name: "hello.touch") do |w, _|
+      touch = nil
+      w.resource(Devices).touches.each { |contact| touch ||= contact }
+      next unless finger = touch
+      w.query(Garnet::Mut(Transform), Player) do |_, transform, _|
+        transform.set(x: finger.x, y: finger.y)
       end
     end
   end
