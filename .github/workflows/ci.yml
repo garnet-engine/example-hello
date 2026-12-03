@@ -400,7 +400,7 @@ jobs:
           printf '#!/bin/sh\necho 3.0.15\n' > "$RUNNER_TEMP/fakepc/pkg-config"
           chmod +x "$RUNNER_TEMP/fakepc/pkg-config"
           export PATH="$RUNNER_TEMP/fakepc:$PATH"
-          ls /c/msys64/usr/bin/ | grep -E "^(perl|make|bash)" || true
+          /c/msys64/usr/bin/pacman -S --noconfirm --needed perl make
           which ninja || true
           ../.garnet/bin/garnet.exe build --target android
           apk=.garnet/build/android-debug/Hello.apk
