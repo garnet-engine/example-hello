@@ -118,3 +118,96 @@ jobs:
           test -s "$apk"
           unzip -l "$apk" | grep -E 'lib/arm64-v8a/libmain.so|AndroidManifest.xml|assets/garnet-assets.txt'
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      GLFW_VERSION: "3.4"
+      MESA_VERSION: "26.3.1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: example-hello
+
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/cli
+          ref: main
+          path: cli
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      - uses: actions/checkout@v4
+        with:
+          repository: garnet-engine/engine
+          ref: main
+          path: engine
+          token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.19.1
+
+      - name: Install GLFW
+        run: |
+          curl -fsSL -o glfw.zip "https://github.com/glfw/glfw/releases/download/${GLFW_VERSION}/glfw-${GLFW_VERSION}.bin.WIN64.zip"
+          unzip -q glfw.zip -d "$RUNNER_TEMP"
+          glfw_lib="$RUNNER_TEMP/glfw-${GLFW_VERSION}.bin.WIN64/lib-vc2022"
+          echo "CRYSTAL_LIBRARY_PATH=$(crystal env CRYSTAL_LIBRARY_PATH);$(cygpath -w "$glfw_lib")" >> "$GITHUB_ENV"
+
+      # The runners have no GPU and Windows' own opengl32.dll stops at
+      # OpenGL 1.1. Mesa's llvmpipe opengl32.dll, placed beside the
+      # executable, provides a software OpenGL 4.5 context.
+      - name: Install Mesa llvmpipe
+        run: |
+          curl -fsSL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/${MESA_VERSION}/mesa3d-${MESA_VERSION}-release-msvc.7z"
+          7z x -y -o"$RUNNER_TEMP/mesa" mesa.7z > /dev/null
+
+      - name: Configure access to private garnet-engine shards
+        env:
+          GARNET_SHARDS_TOKEN: ${{ secrets.GARNET_SHARDS_TOKEN }}
+        run: |
+          if [ -n "${GARNET_SHARDS_TOKEN:-}" ]; then
+            git config --global url."https://x-access-token:${GARNET_SHARDS_TOKEN}@github.com/garnet-engine/".insteadOf "https://github.com/garnet-engine/"
+          fi
+
+      - name: Build garnet CLI
+        run: |
+          mkdir -p .garnet/bin
+          crystal build cli/src/main.cr -o .garnet/bin/garnet.exe
+
+      - name: Check the Windows toolchain
+        working-directory: example-hello
+        run: ../.garnet/bin/garnet.exe doctor
+
+      - name: Build Hello.exe
+        working-directory: example-hello
+        run: |
+          ../.garnet/bin/garnet.exe build --target desktop-gl
+          out=.garnet/build/desktop-gl-debug
+          ls -l "$out"
+          for file in Hello.exe glfw3.dll gc.dll; do test -s "$out/$file"; done
+
+      # Renders 30 frames on llvmpipe, then saves the last one and exits.
+      - name: Run Hello.exe on Mesa llvmpipe
+        working-directory: example-hello
+        env:
+          GALLIUM_DRIVER: llvmpipe
+          GARNET_CAPTURE_FRAMES: "30"
+          GARNET_CAPTURE_DIR: shots
+        run: |
+          out=.garnet/build/desktop-gl-debug
+          cp "$RUNNER_TEMP"/mesa/x64/*.dll "$out/"
+          timeout 300 "$out/Hello.exe"
+          test -s shots/frame-00030.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello-windows
+          path: |
+            example-hello/.garnet/build/desktop-gl-debug/*.exe
+            example-hello/.garnet/build/desktop-gl-debug/*.dll
+            example-hello/shots/*.png
