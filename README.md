@@ -43,7 +43,11 @@ DLLs beside it, so it can be zipped and run elsewhere. Without a GPU driver
 (as on CI), place Mesa's llvmpipe `opengl32.dll` beside the exe. The
 `windows` CI job builds the exe that way and renders 30 frames with
 `GARNET_CAPTURE_FRAMES=30 GARNET_CAPTURE_DIR=shots`, then uploads the exe,
-its DLLs and the frame as the `hello-windows` artifact.
+its DLLs and the frame as the `hello-windows` artifact. It also builds
+`desktop-vulkan` with the LunarG Vulkan SDK and renders 30 frames on Mesa's
+lavapipe, registered with the Vulkan loader. With MSVC and GNU make
+(`choco install make`) set up, it fails if any native library the game pulls
+in does not build.
 
 ### Android
 
@@ -55,6 +59,11 @@ adb install -r .garnet/build/android-debug/Hello.apk
 adb shell am start -n org.garnetengine.hello/android.app.NativeActivity
 adb logcat -s garnet   # the game's output
 ```
+
+Android builds also work from a Windows host. There the NDK CMake builds use
+Ninja, and OpenSSL, when a game needs it, builds in MSYS2 (see the cli
+README's "Android builds"). The `windows-android` CI job builds and verifies
+the APK on `windows-latest`.
 
 The APK runs on arm64 devices and on arm64 emulator images (Android 10 / API
 29 or later). In the emulator, `-gpu host` renders at full speed. The
