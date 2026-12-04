@@ -14,25 +14,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: example-hello
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/cli
           ref: main
           path: cli
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/engine
           ref: main
           path: engine
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
-      - uses: crystal-lang/install-crystal@v1
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1.10.0
         with:
           crystal: 1.19.1
 
@@ -62,11 +62,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: example-hello
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/cli
           ref: main
@@ -74,14 +74,14 @@ jobs:
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
       # The engine's NativeActivity host (native/android/host.c).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/engine
           ref: main
           path: engine
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
-      - uses: crystal-lang/install-crystal@v1
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1.10.0
         with:
           crystal: 1.19.1
 
@@ -94,7 +94,7 @@ jobs:
           fi
 
       # Boehm GC, PCRE2 and OpenSSL cross-built for the NDK.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .garnet/android
           key: android-natives-${{ hashFiles('cli/src/garnet-cli/android.cr') }}
@@ -129,18 +129,18 @@ jobs:
       GLFW_VERSION: "3.4"
       MESA_VERSION: "26.3.1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: example-hello
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/cli
           ref: main
           path: cli
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/engine
           ref: main
@@ -148,20 +148,20 @@ jobs:
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
       # desktop-vulkan's extra dependency, which the engine does not pull in.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/platform-glfw-vulkan
           ref: main
           path: platform-glfw-vulkan
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
-      - uses: crystal-lang/install-crystal@v1
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1.10.0
         with:
           crystal: 1.19.1
 
       # MSVC and GNU make build every native the game pulls in (make-based
       # ones with cl, `cmake -P` ones with Visual Studio's CMake).
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
 
       - name: Install GNU make
         run: choco install make --no-progress -y
@@ -169,7 +169,7 @@ jobs:
       # VULKAN_SDK points vulkan.cr at vulkan-1.lib; the runtime provides
       # the loader, vulkan-1.dll.
       - name: Install the Vulkan SDK
-        uses: jakoch/install-vulkan-sdk-action@v1
+        uses: jakoch/install-vulkan-sdk-action@7fe84289ddbf750f7eff9f8e4588e600e1dd06c8 # v1.8.1
         with:
           vulkan_version: 1.4.321.1
           install_runtime: true
@@ -283,7 +283,7 @@ jobs:
           timeout 300 .garnet/build/desktop-d3d12-debug/Hello.exe
           test -s shots-d3d12/frame-00030.png
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hello-windows
           path: |
@@ -305,11 +305,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: example-hello
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/cli
           ref: main
@@ -317,14 +317,14 @@ jobs:
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
       # The engine's NativeActivity host (native/android/host.c).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: garnet-engine/engine
           ref: main
           path: engine
           token: ${{ secrets.GARNET_SHARDS_TOKEN || github.token }}
 
-      - uses: crystal-lang/install-crystal@v1
+      - uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1.10.0
         with:
           crystal: 1.19.1
 
